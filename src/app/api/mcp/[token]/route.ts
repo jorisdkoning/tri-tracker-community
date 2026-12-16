@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { checkRestrictions, restrictionWarning } from "@/lib/food-restrictions";
 import { computeNutritionPlan } from "@/lib/nutrition-plan";
 
-import { localDateString, localHour } from "@/lib/time";
+import { isValidIsoDate, localDateString, localHour } from "@/lib/time";
 import { findUserByLinkToken } from "@/lib/tokens";
 export const runtime = "nodejs";
 
@@ -31,7 +31,7 @@ function guessMealType(timeZone: string): (typeof MEAL_TYPES)[number] {
 
 const dateField = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(isValidIsoDate, "Invalid calendar date (expected YYYY-MM-DD)")
   .optional()
   .describe("YYYY-MM-DD, defaults to today in the user's timezone");
 
@@ -142,7 +142,7 @@ function buildServer(userId: string, timeZone: string, restrictions: string[]) {
     "delete_meal",
     {
       description: "Delete a logged meal by its id (from get_meals or log_meal).",
-      inputSchema: { id: z.string().min(1) },
+      inputSchema: { id: z.string().min(1).max(100) },
     },
     async ({ id }) => {
       const { count } = await prisma.meal.deleteMany({ where: { id, userId } });
@@ -185,7 +185,7 @@ async function handle(
   const user = await findUserByLinkToken("CLAUDE", token);
   if (!user) {
     console.warn(`[mcp] rejected ${request.method}: bad token`);
-    return new Response("Not found", { status: 404 });
+    return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
   }
 
   const server = buildServer(user.id, user.timezone, user.foodRestrictions);

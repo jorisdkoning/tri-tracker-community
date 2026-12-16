@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signupDecision, signupSchema } from "@/lib/signup-rules";
+import { MAX_PASSWORD_LENGTH, safeRedirectPath, signupDecision, signupSchema } from "@/lib/signup-rules";
 
 const now = new Date("2026-11-14T12:00:00Z");
 const fresh = { usedAt: null, expiresAt: new Date("2026-11-20T00:00:00Z") };
@@ -23,9 +23,27 @@ describe("signupDecision", () => {
 });
 
 describe("signupSchema", () => {
-  it("normalises email and rejects short passwords", () => {
+  it("normalises email and rejects short or overly long passwords", () => {
     const ok = signupSchema.safeParse({ name: "An", email: " An@Example.COM ", password: "longenough" });
     expect(ok.success && ok.data.email).toBe("an@example.com");
     expect(signupSchema.safeParse({ name: "An", email: "a@b.co", password: "short" }).success).toBe(false);
+    expect(
+      signupSchema.safeParse({ name: "An", email: "a@b.co", password: "x".repeat(MAX_PASSWORD_LENGTH + 1) }).success
+    ).toBe(false);
+  });
+});
+
+describe("safeRedirectPath", () => {
+  it("allows same-origin relative paths", () => {
+    expect(safeRedirectPath("/welcome")).toBe("/welcome");
+    expect(safeRedirectPath("/groups/abc?period=month")).toBe("/groups/abc?period=month");
+  });
+
+  it("blocks external, protocol-relative, backslash and control-char URLs", () => {
+    expect(safeRedirectPath("https://evil.example/phish")).toBe("/");
+    expect(safeRedirectPath("//evil.example/phish")).toBe("/");
+    expect(safeRedirectPath("/\\evil.example")).toBe("/");
+    expect(safeRedirectPath("/ok\r\nLocation: https://evil.example")).toBe("/");
+    expect(safeRedirectPath(null, "/login")).toBe("/login");
   });
 });

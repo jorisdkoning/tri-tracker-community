@@ -5,8 +5,10 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
 import { requireUserId } from "@/lib/session";
+import { isValidIsoDate } from "@/lib/time";
+
 const mealSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date"),
+  date: z.string().refine(isValidIsoDate, "Invalid date"),
   mealType: z.enum([
     "BREAKFAST",
     "PRE_TRAINING",
@@ -17,8 +19,8 @@ const mealSchema = z.object({
   ]),
   safeFoodId: z.string().trim().optional(),
   description: z.string().trim().max(200).optional(),
-  calories: z.coerce.number().int().positive().optional(),
-  proteinG: z.coerce.number().int().min(0).optional(),
+  calories: z.coerce.number().int().positive().max(10000).optional(),
+  proteinG: z.coerce.number().int().min(0).max(500).optional(),
 });
 
 export async function addMeal(formData: FormData) {
@@ -82,9 +84,9 @@ export async function deleteMeal(formData: FormData) {
 
 const safeFoodSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
-  calories: z.coerce.number().int().positive().optional(),
-  proteinG: z.coerce.number().int().min(0).optional(),
-  carbsG: z.coerce.number().int().min(0).optional(),
+  calories: z.coerce.number().int().positive().max(10000).optional(),
+  proteinG: z.coerce.number().int().min(0).max(500).optional(),
+  carbsG: z.coerce.number().int().min(0).max(1000).optional(),
   fodmapRisk: z.enum(["LOW", "MEDIUM", "HIGH"]),
   containsLactose: z.coerce.boolean().optional(),
   containsGluten: z.coerce.boolean().optional(),

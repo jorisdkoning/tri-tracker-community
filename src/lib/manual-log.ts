@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { localToUtc } from "@/lib/ics";
 import { prisma } from "@/lib/prisma";
+import { isValidIsoDate } from "@/lib/time";
 
 export const LOG_KINDS = ["RUN", "BIKE", "SWIM", "GYM", "OTHER"] as const;
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date");
+const day = z.string().refine(isValidIsoDate, "Pick a date");
 const optionalNumber = (min: number, max: number, msg: string) =>
   z
     .string()

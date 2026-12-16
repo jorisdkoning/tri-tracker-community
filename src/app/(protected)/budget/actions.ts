@@ -5,9 +5,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
 import { requireUserId } from "@/lib/session";
+import { isValidIsoDate } from "@/lib/time";
+
 const expenseSchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date"),
-  amount: z.coerce.number().positive("Amount must be positive"),
+  date: z.string().refine(isValidIsoDate, "Invalid date"),
+  amount: z.coerce.number().finite().positive("Amount must be positive").max(1_000_000),
   category: z.enum([
     "GEAR",
     "RACE_ENTRY",

@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-import { localDateString } from "@/lib/time";
+import { isValidIsoDate, localDateString } from "@/lib/time";
 
-const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const dateSchema = z.string().refine(isValidIsoDate);
 
 export async function logPeriodStart(formData: FormData) {
   const user = await requireUser();

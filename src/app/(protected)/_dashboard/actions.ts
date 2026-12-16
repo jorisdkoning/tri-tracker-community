@@ -31,6 +31,12 @@ const HIDE_GETTING_STARTED_COOKIE = "hide_getting_started";
 
 export async function hideGettingStarted() {
   const user = await requireUser();
-  (await cookies()).set(HIDE_GETTING_STARTED_COOKIE, user.id, { maxAge: 60 * 60 * 24 * 365, path: "/", sameSite: "lax" });
+  (await cookies()).set(HIDE_GETTING_STARTED_COOKIE, user.id, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 60 * 60 * 24 * 365,
+    path: "/",
+    sameSite: "lax",
+  });
   revalidatePath("/");
 }

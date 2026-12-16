@@ -26,7 +26,7 @@ async function attempt(job: () => Promise<unknown>): Promise<boolean> {
 
 export async function GET(request: Request) {
   if (!cronAuthorized(request)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
 
   const started = Date.now();
@@ -62,5 +62,5 @@ export async function GET(request: Request) {
 
   const summary = { users: users.length, synced, failures };
   console.log("[cron] sync done", JSON.stringify(summary));
-  return NextResponse.json(summary);
+  return NextResponse.json(summary, { headers: { "Cache-Control": "no-store" } });
 }

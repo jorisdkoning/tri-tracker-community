@@ -5,6 +5,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
 import { requireUserId } from "@/lib/session";
+import { isValidIsoDate } from "@/lib/time";
+
 const goalSchema = z.object({
   label: z.string().trim().min(1, "Label is required").max(120),
   metric: z.enum([
@@ -14,11 +16,11 @@ const goalSchema = z.object({
     "WEIGHT_KG",
     "CUSTOM",
   ]),
-  targetValue: z.coerce.number(),
+  targetValue: z.coerce.number().finite(),
   direction: z.enum(["INCREASE", "DECREASE"]),
   deadline: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isValidIsoDate, "Invalid date")
     .optional()
     .or(z.literal("")),
   notes: z.string().trim().max(500).optional(),
