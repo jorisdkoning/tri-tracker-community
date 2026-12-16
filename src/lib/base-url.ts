@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 
-const HOST_RE = /^[a-z0-9.-]+(:\d{1,5})?$/i;
+const HOST_RE = /^(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(:\d{1,5})?$/i;
 
 function firstHeaderValue(value: string | null | undefined): string {
   return (value ?? "").split(",")[0]?.trim() ?? "";
@@ -22,7 +22,7 @@ export function resolveBaseUrl(input: {
   const safeProto =
     rawProto === "http" || rawProto === "https"
       ? rawProto
-      : safeHost.startsWith("localhost")
+      : safeHost.startsWith("localhost") || safeHost.startsWith("[::1]")
         ? "http"
         : "https";
 

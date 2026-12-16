@@ -28,6 +28,20 @@ describe("resolveBaseUrl", () => {
     ).toBe("https://app.example.com");
   });
 
+  it("accepts bracketed IPv6 literal hosts", () => {
+    expect(
+      resolveBaseUrl({
+        host: "[::1]:3000",
+      })
+    ).toBe("http://[::1]:3000");
+    expect(
+      resolveBaseUrl({
+        forwardedHost: "[2001:db8::1]:8443",
+        forwardedProto: "https",
+      })
+    ).toBe("https://[2001:db8::1]:8443");
+  });
+
   it("falls back safely when host or proto headers are poisoned", () => {
     expect(
       resolveBaseUrl({
