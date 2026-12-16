@@ -69,8 +69,6 @@ export async function leaveGroup(formData: FormData) {
     const remaining = await tx.groupMember.count({ where: { groupId } });
     if (remaining === 0) {
       await tx.group.deleteMany({ where: { id: groupId } });
-    } else {
-      await tx.group.updateMany({ where: { id: groupId, createdById: user.id }, data: { createdById: null } });
     }
   });
   redirect("/groups");
