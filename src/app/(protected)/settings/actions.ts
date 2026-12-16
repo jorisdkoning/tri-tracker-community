@@ -11,11 +11,11 @@ import { runIntervalsSync, runStravaSync } from "@/lib/sync";
 import { requireUserId } from "@/lib/session";
 import { parseProfileForm } from "@/lib/profile";
 import { rotateLinkToken } from "@/lib/tokens";
-import { MIN_PASSWORD_LENGTH } from "@/lib/signup-rules";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/signup-rules";
 export async function connectIntervalsAction(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
   const userId = await requireUserId();
   const apiKey = String(formData.get("apiKey") ?? "").trim();
-  if (!apiKey) return { error: "Paste your API key first" };
+  if (!apiKey || apiKey.length > 500) return { error: "Paste your API key first" };
 
   let athleteId: string | undefined;
   try {
@@ -141,6 +141,9 @@ export async function changePasswordAction(_prev: ProfileState, formData: FormDa
   if (next.length < MIN_PASSWORD_LENGTH) {
     return { error: `Use at least ${MIN_PASSWORD_LENGTH} characters for your new password` };
   }
+  if (next.length > MAX_PASSWORD_LENGTH) {
+    return { error: `Use at most ${MAX_PASSWORD_LENGTH} characters for your new password` };
+  }
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordHash: true } });
   if (user.passwordHash && !(await bcrypt.compare(current, user.passwordHash))) {
     return { error: "Your current password is not right" };
@@ -169,8 +172,11 @@ export async function deleteAccountAction(_prev: ProfileState, formData: FormDat
       return { error: "You're the only admin. Make someone else admin on the Admin page first." };
     }
   }
-  // Every table hangs off User with onDelete: Cascade, so this removes all data.
-  await prisma.user.delete({ where: { id: userId } });
+  // Every table hangs off User with onDelete: Cascade; also remove any groups left empty.
+  await prisma.$transaction([
+    prisma.user.delete({ where: { id: userId } }),
+    prisma.group.deleteMany({ where: { members: { none: {} } } }),
+  ]);
   await signOut({ redirectTo: "/login?error=AccountGone" });
 }
 
@@ -179,7 +185,7 @@ export async function deleteAccountAction(_prev: ProfileState, formData: FormDat
 export async function connectClaudeKeyAction(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
   const userId = await requireUserId();
   const apiKey = String(formData.get("apiKey") ?? "").trim();
-  if (!apiKey) return { error: "Paste your key first" };
+  if (!apiKey || apiKey.length > 500) return { error: "Paste your key first" };
   if (!apiKey.startsWith("sk-ant-")) {
     return { error: "That doesn't look like a Claude key. It should start with sk-ant-." };
   }

@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import type { SignupMode } from "@prisma/client";
+import { Prisma, type SignupMode } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { signupDecision } from "@/lib/signup-rules";
 import { DEFAULT_TIMEZONE, isValidTimezone } from "@/lib/time";
@@ -40,8 +40,13 @@ export async function claimInvite(code: string | null | undefined, email: string
 // Runs for every newly created user (password or Google): the very first
 // account on a deployment becomes admin.
 export async function finishNewAccount(userId: string) {
-  const otherUsers = await prisma.user.count({ where: { NOT: { id: userId } } });
-  if (otherUsers === 0) {
+  const admins = await prisma.user.count({ where: { isAdmin: true } });
+  if (admins > 0) return;
+  const earliest = await prisma.user.findFirst({
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true },
+  });
+  if (earliest?.id === userId) {
     await prisma.user.update({ where: { id: userId }, data: { isAdmin: true } });
   }
 }
@@ -60,18 +65,33 @@ export async function createPasswordAccount(input: {
   if (existing) {
     return { ok: false, reason: "There is already an account with this email. Try signing in instead." };
   }
-  if (decision.inviteRequired && !(await claimInvite(input.inviteCode, input.email))) {
-    return { ok: false, reason: "This invite link has already been used." };
-  }
 
-  const user = await prisma.user.create({
-    data: {
-      name: input.name,
-      email: input.email,
-      passwordHash: await bcrypt.hash(input.password, 12),
-      timezone: input.timezone && isValidTimezone(input.timezone) ? input.timezone : DEFAULT_TIMEZONE,
-    },
-  });
-  await finishNewAccount(user.id);
-  return { ok: true };
+  const passwordHash = await bcrypt.hash(input.password, 12);
+  const timezone = input.timezone && isValidTimezone(input.timezone) ? input.timezone : DEFAULT_TIMEZONE;
+
+  try {
+    const user = await prisma.$transaction(async (tx) => {
+      if (decision.inviteRequired) {
+        if (!input.inviteCode) throw new Error("INVITE_USED");
+        const claimed = await tx.invite.updateMany({
+          where: { code: input.inviteCode, usedAt: null, expiresAt: { gt: new Date() } },
+          data: { usedAt: new Date(), usedByEmail: input.email },
+        });
+        if (claimed.count !== 1) throw new Error("INVITE_USED");
+      }
+      return tx.user.create({
+        data: { name: input.name, email: input.email, passwordHash, timezone },
+      });
+    });
+    await finishNewAccount(user.id);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof Error && error.message === "INVITE_USED") {
+      return { ok: false, reason: "This invite link has already been used." };
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return { ok: false, reason: "There is already an account with this email. Try signing in instead." };
+    }
+    throw error;
+  }
 }

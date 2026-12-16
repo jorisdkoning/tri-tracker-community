@@ -55,25 +55,43 @@ export async function joinGroup(formData: FormData) {
   redirect(`/groups/${group.id}`);
 }
 
+const idSchema = z.string().trim().min(1).max(100);
+
 export async function leaveGroup(formData: FormData) {
   const user = await requireUser();
-  const groupId = String(formData.get("id") ?? "");
-  await prisma.groupMember.deleteMany({ where: { groupId, userId: user.id } });
-  if ((await prisma.groupMember.count({ where: { groupId } })) === 0) {
-    await prisma.group.deleteMany({ where: { id: groupId } });
-  }
+  const parsedId = idSchema.safeParse(formData.get("id"));
+  if (!parsedId.success) redirect("/groups");
+  const groupId = parsedId.data;
+
+  await prisma.$transaction(async (tx) => {
+    const deleted = await tx.groupMember.deleteMany({ where: { groupId, userId: user.id } });
+    if (deleted.count === 0) return;
+    const remaining = await tx.groupMember.count({ where: { groupId } });
+    if (remaining === 0) {
+      await tx.group.deleteMany({ where: { id: groupId } });
+    }
+  });
   redirect("/groups");
 }
 
 export async function deleteGroup(formData: FormData) {
   const user = await requireUser();
-  await prisma.group.deleteMany({ where: { id: String(formData.get("id") ?? ""), createdById: user.id } });
+  const parsedId = idSchema.safeParse(formData.get("id"));
+  if (!parsedId.success) redirect("/groups");
+  await prisma.group.deleteMany({
+    where: { id: parsedId.data, createdById: user.id, members: { some: { userId: user.id } } },
+  });
   redirect("/groups");
 }
 
 export async function newJoinCode(formData: FormData) {
   const user = await requireUser();
-  const id = String(formData.get("id") ?? "");
-  await prisma.group.updateMany({ where: { id, createdById: user.id }, data: { joinCode: generateToken(9) } });
+  const parsedId = idSchema.safeParse(formData.get("id"));
+  if (!parsedId.success) redirect("/groups");
+  const id = parsedId.data;
+  await prisma.group.updateMany({
+    where: { id, createdById: user.id, members: { some: { userId: user.id } } },
+    data: { joinCode: generateToken(9) },
+  });
   revalidatePath(`/groups/${id}`);
 }
