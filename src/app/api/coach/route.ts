@@ -37,13 +37,19 @@ export async function POST(request: Request) {
     if (activeHostRequests.has(userId)) {
       return new Response("Please wait for your current Coach answer to finish.", { status: 429 });
     }
-    if (await isOverDailyBudget(userId)) {
-      return new Response(
-        `Daily Coach limit reached (${dailyBudgetCents()} cents). Try again tomorrow.`,
-        { status: 429 }
-      );
-    }
     activeHostRequests.add(userId);
+    try {
+      if (await isOverDailyBudget(userId)) {
+        activeHostRequests.delete(userId);
+        return new Response(
+          `Daily Coach limit reached (${dailyBudgetCents()} cents). Try again tomorrow.`,
+          { status: 429 }
+        );
+      }
+    } catch (err) {
+      activeHostRequests.delete(userId);
+      throw err;
+    }
   }
 
   let context: string;
