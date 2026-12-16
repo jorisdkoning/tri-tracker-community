@@ -9,7 +9,7 @@ import { isValidIsoDate } from "@/lib/time";
 
 const expenseSchema = z.object({
   date: z.string().refine(isValidIsoDate, "Invalid date"),
-  amount: z.coerce.number().finite().positive("Amount must be positive").max(1_000_000),
+  amount: z.coerce.number().finite().positive("Amount must be positive").max(1_000_000_000),
   category: z.enum([
     "GEAR",
     "RACE_ENTRY",
