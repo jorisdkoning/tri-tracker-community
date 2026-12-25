@@ -5,6 +5,7 @@ import type { DistanceType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
 import { parseProfileForm } from "@/lib/profile";
+import { isValidIsoDate } from "@/lib/time";
 
 const DISTANCES: DistanceType[] = ["SPRINT", "OLYMPIC", "HALF_IRONMAN", "IRONMAN", "OTHER"];
 
@@ -18,7 +19,7 @@ export async function finishWelcomeAction(_prev: WelcomeState, formData: FormDat
   const raceName = String(formData.get("raceName") ?? "").trim().slice(0, 120);
   const raceDate = String(formData.get("raceDate") ?? "");
   const distance = String(formData.get("raceDistance") ?? "OTHER") as DistanceType;
-  if (raceName && !/^\d{4}-\d{2}-\d{2}$/.test(raceDate)) {
+  if (raceName && !isValidIsoDate(raceDate)) {
     return { error: "Please pick the date of your race (or leave the race name empty)" };
   }
 

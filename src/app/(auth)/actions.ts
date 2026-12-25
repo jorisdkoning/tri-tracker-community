@@ -6,7 +6,7 @@ import { AuthError } from "next-auth";
 import { INVITE_COOKIE, signIn } from "@/auth";
 import { createPasswordAccount } from "@/lib/accounts";
 import { resetPasswordWithToken } from "@/lib/password-reset";
-import { MIN_PASSWORD_LENGTH, signupSchema } from "@/lib/signup-rules";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, safeRedirectPath, signupSchema } from "@/lib/signup-rules";
 
 export type FormState = { error?: string } | undefined;
 
@@ -58,13 +58,16 @@ export async function googleAction(formData: FormData) {
       path: "/",
     });
   }
-  await signIn("google", { redirectTo: String(formData.get("redirectTo") ?? "/") });
+  await signIn("google", { redirectTo: safeRedirectPath(formData.get("redirectTo"), "/") });
 }
 
 export async function resetPasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const password = String(formData.get("password") ?? "");
   if (password.length < MIN_PASSWORD_LENGTH) {
     return { error: `Use at least ${MIN_PASSWORD_LENGTH} characters for your password` };
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return { error: `Use at most ${MAX_PASSWORD_LENGTH} characters for your password` };
   }
   if (password !== String(formData.get("confirm") ?? "")) {
     return { error: "The two passwords are not the same" };

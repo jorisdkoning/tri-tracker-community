@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import { checkCanSignUp, claimInvite, finishNewAccount } from "@/lib/accounts";
+import { MAX_PASSWORD_LENGTH } from "@/lib/signup-rules";
 
 // Set by the sign-up page before a Google sign-in, so a brand-new Google
 // account can be matched to the invite it was created from.
@@ -33,7 +34,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const email =
           typeof credentials?.email === "string" ? credentials.email.trim().toLowerCase() : "";
         const password = typeof credentials?.password === "string" ? credentials.password : "";
-        if (!email || !password) return null;
+        if (!email || !password || password.length > MAX_PASSWORD_LENGTH) return null;
 
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user?.passwordHash) return null;
@@ -57,8 +58,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       const invite = await inviteFromCookie();
       const decision = await checkCanSignUp(invite);
       if (!decision.ok) return "/login?error=SignupNotAllowed";
-      if (decision.inviteRequired && !(await claimInvite(invite, email))) {
-        return "/login?error=SignupNotAllowed";
+      if (decision.inviteRequired) {
+        if (!(await claimInvite(invite, email))) {
+          return "/login?error=SignupNotAllowed";
+        }
+        (await cookies()).delete(INVITE_COOKIE);
       }
       return true;
     },

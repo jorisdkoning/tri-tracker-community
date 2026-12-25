@@ -40,3 +40,17 @@ export function isValidTimezone(timeZone: string): boolean {
     return false;
   }
 }
+
+// Checks that a YYYY-MM-DD string represents an actual calendar date
+// (rejecting e.g. 2026-02-31 or 2026-99-99 which pass regex-only checks).
+export function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.getUTCFullYear() === y &&
+    date.getUTCMonth() === m - 1 &&
+    date.getUTCDate() === d
+  );
+}

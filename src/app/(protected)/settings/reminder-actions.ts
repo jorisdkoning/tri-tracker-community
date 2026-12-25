@@ -27,17 +27,26 @@ export async function savePushSubscription(input: unknown): Promise<{ ok: boolea
   return { ok: true };
 }
 
+const endpointSchema = z.string().min(1).max(1000);
+const reminderPrefsSchema = z.object({
+  remindCheckIn: z.boolean(),
+  remindWeekly: z.boolean(),
+});
+
 export async function removePushSubscription(endpoint: string) {
   const userId = await requireUserId();
-  await prisma.pushSubscription.deleteMany({ where: { userId, endpoint } });
+  const parsed = endpointSchema.safeParse(endpoint);
+  if (!parsed.success) return;
+  await prisma.pushSubscription.deleteMany({ where: { userId, endpoint: parsed.data } });
   revalidatePath("/settings");
 }
 
 export async function setReminderPrefs(prefs: { remindCheckIn: boolean; remindWeekly: boolean }) {
   const userId = await requireUserId();
+  const parsed = reminderPrefsSchema.parse(prefs);
   await prisma.user.update({
     where: { id: userId },
-    data: { remindCheckIn: Boolean(prefs.remindCheckIn), remindWeekly: Boolean(prefs.remindWeekly) },
+    data: { remindCheckIn: parsed.remindCheckIn, remindWeekly: parsed.remindWeekly },
   });
   revalidatePath("/settings");
 }

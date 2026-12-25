@@ -5,9 +5,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
 import { requireUserId } from "@/lib/session";
+import { isValidIsoDate } from "@/lib/time";
+
 const raceSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date"),
+  date: z.string().refine(isValidIsoDate, "Invalid date"),
   distanceType: z.enum([
     "SPRINT",
     "OLYMPIC",

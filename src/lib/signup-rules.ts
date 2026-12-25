@@ -2,6 +2,15 @@ import type { SignupMode } from "@prisma/client";
 import { z } from "zod";
 
 export const MIN_PASSWORD_LENGTH = 8;
+export const MAX_PASSWORD_LENGTH = 200;
+
+// Ensures a redirect target from form/query input stays on this origin.
+export function safeRedirectPath(raw: unknown, fallback = "/"): string {
+  if (typeof raw !== "string") return fallback;
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return fallback;
+  if (/[\r\n\0]/.test(raw)) return fallback;
+  return raw;
+}
 
 export const signupSchema = z.object({
   name: z.string().trim().min(1, "Please enter your name").max(80),
@@ -9,7 +18,7 @@ export const signupSchema = z.object({
   password: z
     .string()
     .min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters for your password`)
-    .max(200),
+    .max(MAX_PASSWORD_LENGTH, `Use at most ${MAX_PASSWORD_LENGTH} characters for your password`),
 });
 
 export interface InviteState {
